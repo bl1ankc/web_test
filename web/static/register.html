@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>注册 — 创作空间</title>
+  <link rel="stylesheet" href="/static/css/theme.css" />
+  <link rel="stylesheet" href="/static/css/blog.css" />
+</head>
+<body class="blog-layout">
+  <a class="skip-link" href="#main">跳到表单</a>
+  <header class="site-header" role="banner">
+    <div class="brand-wrap">
+      <a class="brand" href="/"><span class="brand-mark">创</span><span id="site-brand-text">创作空间</span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="打开菜单">☰</button>
+    </div>
+    <nav class="nav-links" id="nav-links" aria-label="主导航">
+      <a href="/">首页</a>
+      <a href="/archive">归档</a>
+      <a href="/about">关于</a>
+      <a href="/links">友链</a>
+      <a href="/write" data-auth-dest="/write">写文章</a>
+      <a href="/login" id="nav-to-login">登录</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn-sm btn-ghost" href="/login" id="nav-login">登录</a>
+      <a class="btn btn-sm btn-primary" href="/register" id="nav-register" aria-current="page">注册</a>
+      <a class="btn btn-sm btn-header-glass" href="/profile" id="nav-profile" hidden>个人主页</a>
+      <button type="button" class="btn btn-sm btn-header-glass" id="nav-logout" hidden>退出</button>
+    </div>
+  </header>
+
+  <main id="main" class="page-wrap">
+    <div class="form-panel">
+      <h1>创建账号</h1>
+      <form id="form" novalidate>
+        <div class="form-group">
+          <label for="username">用户名</label>
+          <input id="username" name="username" minlength="2" maxlength="64" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label for="email">邮箱</label>
+          <input id="email" name="email" type="email" autocomplete="email" required />
+        </div>
+        <div class="form-group">
+          <label for="password">密码（至少 8 位）</label>
+          <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required />
+        </div>
+        <p id="msg" class="form-msg" role="alert" aria-live="polite"></p>
+        <div class="form-footer">
+          <button type="submit" class="btn btn-primary" style="width:100%">注册</button>
+          <p style="margin:0;text-align:center;color:var(--muted);font-size:0.9rem">
+            已有账号？<a href="/login" id="link-login">登录</a>
+          </p>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site-footer"><p><a href="/">首页</a></p></footer>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    var params = new URLSearchParams(location.search);
+    var next = params.get("next") || "/";
+    document.getElementById("link-login").href =
+      "/login?next=" + encodeURIComponent(next);
+    document.getElementById("nav-to-login").href =
+      "/login?next=" + encodeURIComponent(next);
+    document.getElementById("nav-login").href =
+      "/login?next=" + encodeURIComponent(next);
+
+    document.getElementById("form").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var msg = document.getElementById("msg");
+      msg.textContent = "";
+      msg.className = "form-msg";
+      var username = document.getElementById("username").value.trim();
+      var email = document.getElementById("email").value.trim();
+      var password = document.getElementById("password").value;
+      if (username.length < 2) {
+        msg.textContent = "用户名至少 2 个字符";
+        msg.classList.add("err");
+        return;
+      }
+      if (!email) {
+        msg.textContent = "请输入邮箱";
+        msg.classList.add("err");
+        return;
+      }
+      if (password.length < 8) {
+        msg.textContent = "密码至少 8 位";
+        msg.classList.add("err");
+        return;
+      }
+      try {
+        var r = await AppAPI.api("/register", {
+          method: "POST",
+          body: JSON.stringify({
+            username: username,
+            email: email,
+            password: password,
+          }),
+        });
+        var j = await r.json().catch(function () {
+          return {};
+        });
+        if (!r.ok) {
+          if (r.status === 409) {
+            msg.textContent = j.error || "邮箱或用户名已被使用";
+          } else if (r.status === 400) {
+            msg.textContent = j.error || "请检查填写内容";
+          } else {
+            msg.textContent = j.error || "注册失败（" + r.status + "）";
+          }
+          msg.classList.add("err");
+          return;
+        }
+        if (!j.token) {
+          msg.textContent = "服务器未返回令牌，请重试";
+          msg.classList.add("err");
+          return;
+        }
+        AppAPI.setToken(j.token);
+        msg.textContent = "注册成功，正在跳转…";
+        msg.classList.add("ok");
+        location.href = next;
+      } catch (err) {
+        msg.textContent = "网络异常，请检查连接后重试";
+        msg.classList.add("err");
+      }
+    });
+  </script>
+  <script>
+    fetch("/api/site")
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (j) {
+        var bt = document.getElementById("site-brand-text");
+        if (bt && j.site_name) bt.textContent = j.site_name;
+        if (j.site_name) document.title = document.title.replace(/创作空间$/, j.site_name);
+      })
+      .catch(function () {});
+  </script>
+</body>
+</html>

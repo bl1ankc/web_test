@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>关于 — 创作空间</title>
+  <link rel="stylesheet" href="/static/css/theme.css" />
+  <link rel="stylesheet" href="/static/css/blog.css" />
+</head>
+<body class="blog-layout">
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header" role="banner">
+    <div class="brand-wrap">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">创</span>
+        <span id="site-brand-text">创作空间</span>
+      </a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="打开菜单">☰</button>
+    </div>
+    <nav class="nav-links" id="nav-links" aria-label="主导航">
+      <a href="/">首页</a>
+      <a href="/archive">归档</a>
+      <a href="/about" aria-current="page">关于</a>
+      <a href="/chat" data-auth-dest="/chat">留言</a>
+      <a href="/links">友链</a>
+      <a href="/write" data-auth-dest="/write">写文章</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn-sm btn-ghost" href="/login" id="nav-login">登录</a>
+      <a class="btn btn-sm btn-primary" href="/register" id="nav-register">注册</a>
+      <a class="btn btn-sm btn-header-glass" href="/profile" id="nav-profile" hidden>个人主页</a>
+      <button type="button" class="btn btn-sm btn-header-glass" id="nav-logout" hidden>退出</button>
+    </div>
+  </header>
+
+  <main id="main" class="blog-shell">
+    <article class="blog-prose">
+      <h1>关于</h1>
+      <p id="about-intro">加载中…</p>
+      <p>
+        联系邮箱：
+        <a id="about-mail" href="#">—</a>
+      </p>
+      <p>
+        技术栈：服务端 Go + Gin，SQLite；前端静态页与即时通讯（WebSocket）。文章支持 Markdown。
+      </p>
+      <p style="margin-bottom:0">
+        <a href="/archive">浏览文章归档</a>
+      </p>
+    </article>
+  </main>
+
+  <footer class="site-footer site-footer--blog">
+    <p>© <span id="footer-year"></span> <span id="footer-site-name">创作空间</span></p>
+  </footer>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    fetch("/api/site")
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (j) {
+        var name = j.site_name || "创作空间";
+        document.title = "关于 — " + name;
+        var bt = document.getElementById("site-brand-text");
+        var fs = document.getElementById("footer-site-name");
+        if (bt) bt.textContent = name;
+        if (fs) fs.textContent = name;
+        var intro = document.getElementById("about-intro");
+        if (intro && j.site_intro) intro.textContent = j.site_intro;
+        var ml = document.getElementById("about-mail");
+        if (ml && j.contact_email) {
+          ml.textContent = j.contact_email;
+          ml.href = "mailto:" + j.contact_email;
+        }
+      })
+      .catch(function () {
+        var intro = document.getElementById("about-intro");
+        if (intro) intro.textContent = "个人博客与演示站点。";
+      });
+    var y = document.getElementById("footer-year");
+    if (y) y.textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

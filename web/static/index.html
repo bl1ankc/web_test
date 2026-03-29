@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="个人博客 — 阅读与创作" />
+  <title>首页 — 创作空间</title>
+  <link rel="stylesheet" href="/static/css/theme.css" />
+  <link rel="stylesheet" href="/static/css/blog.css" />
+</head>
+<body class="blog-layout">
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header" role="banner">
+    <div class="brand-wrap">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true" id="site-brand-mark">创</span>
+        <span id="site-brand-text">创作空间</span>
+      </a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="打开菜单">☰</button>
+    </div>
+    <nav class="nav-links" id="nav-links" aria-label="主导航">
+      <a href="/" aria-current="page">首页</a>
+      <a href="/archive">归档</a>
+      <a href="/about">关于</a>
+      <a href="/chat" data-auth-dest="/chat">留言</a>
+      <a href="/links">友链</a>
+      <a href="/write" data-auth-dest="/write">写文章</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn-sm btn-ghost" href="/login" id="nav-login">登录</a>
+      <a class="btn btn-sm btn-primary" href="/register" id="nav-register">注册</a>
+      <a class="btn btn-sm btn-header-glass" href="/profile" id="nav-profile" hidden>个人主页</a>
+      <button type="button" class="btn btn-sm btn-header-glass" id="nav-logout" hidden>退出</button>
+    </div>
+  </header>
+
+  <main id="main" class="blog-shell">
+    <div class="blog-grid">
+      <div>
+        <section class="hero" aria-labelledby="hero-title" style="padding-top:1rem;text-align:left">
+          <h1 id="hero-title">最近文章</h1>
+          <p class="hero-lead" style="margin-left:0;max-width:100%">
+            记录技术、生活与杂想 — 清晰排版，专注阅读。
+          </p>
+        </section>
+
+        <div class="blog-feed-head">
+          <h2 class="section-title" style="margin:0">文章列表</h2>
+          <a class="more" href="/archive">浏览全部</a>
+        </div>
+        <form class="blog-search" id="search-form" role="search" aria-label="搜索公开文章">
+          <label>
+            <span class="visually-hidden">关键词</span>
+            <input type="search" id="search-q" name="q" placeholder="搜索标题或正文…" autocomplete="off" />
+          </label>
+          <button type="submit" class="btn btn-sm btn-primary">搜索</button>
+          <button type="button" class="btn btn-sm" id="search-clear" hidden>清除</button>
+          <span class="search-hint" id="search-hint"></span>
+        </form>
+        <section aria-labelledby="feed-title">
+          <h2 id="feed-title" class="visually-hidden">最新公开文章</h2>
+          <div id="feed" class="card-grid" role="feed" aria-busy="true"></div>
+          <p id="feed-empty" class="empty-state" hidden>暂无公开文章，登录后发布第一篇吧。</p>
+        </section>
+      </div>
+
+      <aside class="blog-sidebar" aria-label="站点信息">
+        <section class="widget">
+          <h3 class="widget-title">关于本站</h3>
+          <p id="sidebar-intro">加载中…</p>
+          <p style="margin-top:0.75rem">
+            联系：
+            <a id="sidebar-mail" href="#">—</a>
+          </p>
+        </section>
+        <section class="widget">
+          <h3 class="widget-title">统计</h3>
+          <p>公开文章 <strong id="post-count">—</strong> 篇</p>
+        </section>
+        <section class="widget">
+          <h3 class="widget-title">导航</h3>
+          <ul class="widget-list">
+            <li><a href="/archive">归档</a></li>
+            <li><a href="/about">关于</a></li>
+            <li><a href="/links">友链</a></li>
+            <li><a href="/chat" data-auth-dest="/chat">留言 / 消息</a></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer site-footer--blog" role="contentinfo">
+    <p>
+      © <span id="footer-year"></span>
+      <span id="footer-site-name">创作空间</span>
+      · <a href="/chat" data-auth-dest="/chat">留言</a> 需登录
+    </p>
+  </footer>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    (function loadSite() {
+      fetch("/api/site")
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (j) {
+          var name = j.site_name || "创作空间";
+          document.title = "首页 — " + name;
+          var bt = document.getElementById("site-brand-text");
+          var fs = document.getElementById("footer-site-name");
+          if (bt) bt.textContent = name;
+          if (fs) fs.textContent = name;
+          var intro = document.getElementById("sidebar-intro");
+          if (intro && j.site_intro) intro.textContent = j.site_intro;
+          var ml = document.getElementById("sidebar-mail");
+          if (ml && j.contact_email) {
+            ml.textContent = j.contact_email;
+            ml.href = "mailto:" + j.contact_email;
+          }
+          var pc = document.getElementById("post-count");
+          if (pc && typeof j.post_count === "number") pc.textContent = String(j.post_count);
+        })
+        .catch(function () {
+          var intro = document.getElementById("sidebar-intro");
+          if (intro) intro.textContent = "个人博客与即时通讯演示。";
+        });
+      var y = document.getElementById("footer-year");
+      if (y) y.textContent = new Date().getFullYear();
+    })();
+
+    var searchTimer;
+    function renderFeed(posts, q) {
+      var feed = document.getElementById("feed");
+      var empty = document.getElementById("feed-empty");
+      var hint = document.getElementById("search-hint");
+      var clr = document.getElementById("search-clear");
+      feed.innerHTML = "";
+      feed.setAttribute("aria-busy", "false");
+      if (hint) {
+        hint.textContent =
+          q && String(q).trim()
+            ? "以下为包含「" + String(q).trim() + "」的公开文章"
+            : "";
+      }
+      if (clr) clr.hidden = !(q && String(q).trim());
+      if (!posts.length) {
+        empty.textContent = q && String(q).trim() ? "没有匹配的文章。" : "暂无公开文章，登录后发布第一篇吧。";
+        empty.hidden = false;
+        return;
+      }
+      empty.hidden = true;
+      posts.forEach(function (p) {
+        var card = document.createElement("a");
+        card.className = "post-card";
+        card.href = "/p/" + encodeURIComponent(String(p.id));
+        card.setAttribute("role", "article");
+        var date = p.created_at ? new Date(p.created_at).toLocaleDateString("zh-CN") : "";
+        var author = p.user && p.user.username ? p.user.username : "作者";
+        card.innerHTML =
+          '<div class="post-card-thumb" role="presentation"></div>' +
+          '<div class="post-card-body">' +
+          '<h3 class="post-card-title">' + escapeHtml(p.title) + "</h3>" +
+          '<p class="post-card-meta">' + escapeHtml(author) + " · " + date + "</p>" +
+          "</div>";
+        feed.appendChild(card);
+      });
+    }
+
+    async function loadPosts(q) {
+      var feed = document.getElementById("feed");
+      var empty = document.getElementById("feed-empty");
+      feed.setAttribute("aria-busy", "true");
+      empty.hidden = true;
+      try {
+        var url = "/api/posts?limit=12";
+        if (q && String(q).trim()) url += "&q=" + encodeURIComponent(String(q).trim());
+        var r = await fetch(url);
+        var j = await r.json();
+        renderFeed(j.posts || [], q);
+      } catch (e) {
+        feed.setAttribute("aria-busy", "false");
+        empty.textContent = "加载失败，请稍后重试。";
+        empty.hidden = false;
+      }
+    }
+
+    (function wireSearch() {
+      var input = document.getElementById("search-q");
+      var form = document.getElementById("search-form");
+      var clr = document.getElementById("search-clear");
+      var startQ = new URLSearchParams(location.search).get("q");
+      if (input && startQ) input.value = startQ;
+      if (form) {
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var q = input ? input.value : "";
+          history.replaceState(null, "", q.trim() ? "/?q=" + encodeURIComponent(q.trim()) : "/");
+          loadPosts(q);
+        });
+      }
+      if (clr) {
+        clr.addEventListener("click", function () {
+          if (input) input.value = "";
+          history.replaceState(null, "", "/");
+          loadPosts("");
+        });
+      }
+      if (input) {
+        input.addEventListener("input", function () {
+          clearTimeout(searchTimer);
+          searchTimer = setTimeout(function () {
+            var q = input.value;
+            if (q.length > 80) return;
+            history.replaceState(null, "", q.trim() ? "/?q=" + encodeURIComponent(q.trim()) : "/");
+            loadPosts(q);
+          }, 380);
+        });
+      }
+    })();
+
+    loadPosts(new URLSearchParams(location.search).get("q") || "");
+
+    function escapeHtml(s) {
+      var d = document.createElement("div");
+      d.textContent = s;
+      return d.innerHTML;
+    }
+  </script>
+</body>
+</html>

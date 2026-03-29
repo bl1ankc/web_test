@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>文章 — 创作空间</title>
+  <link rel="stylesheet" href="/static/css/theme.css" />
+  <link rel="stylesheet" href="/static/css/blog.css" />
+</head>
+<body class="blog-layout">
+  <a class="skip-link" href="#article">跳到正文</a>
+  <header class="site-header" role="banner">
+    <div class="brand-wrap">
+      <a class="brand" href="/"><span class="brand-mark">创</span><span id="site-brand-text">创作空间</span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="打开菜单">☰</button>
+    </div>
+    <nav class="nav-links" id="nav-links" aria-label="主导航">
+      <a href="/">首页</a>
+      <a href="/archive">归档</a>
+      <a href="/about">关于</a>
+      <a href="/chat" data-auth-dest="/chat">留言</a>
+      <a href="/links">友链</a>
+      <a href="/write" data-auth-dest="/write">写文章</a>
+      <a href="/profile" data-auth-dest="/profile">个人主页</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn-sm btn-ghost" href="/login" id="nav-login">登录</a>
+      <a class="btn btn-sm btn-primary" href="/register" id="nav-register">注册</a>
+      <a class="btn btn-sm btn-header-glass" href="/profile" id="nav-profile" hidden>个人主页</a>
+      <button type="button" class="btn btn-sm btn-header-glass" id="nav-logout" hidden>退出</button>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <article id="article" class="article-read">
+      <p id="loading" class="article-meta">加载中…</p>
+      <div id="content" hidden>
+        <header class="article-read__head">
+          <h1 id="post-title" class="article-read__title"></h1>
+          <div id="post-meta" class="article-read__meta" aria-label="文章信息"></div>
+          <p id="owner-actions" hidden>
+            <a class="btn btn-sm btn-primary" id="btn-edit" href="#">编辑</a>
+          </p>
+        </header>
+        <div id="post-body" class="md-preview article-read__body"></div>
+        <footer id="article-foot" class="article-read__foot" hidden></footer>
+      </div>
+      <p id="error" class="empty-state" hidden></p>
+    </article>
+  </main>
+
+  <footer class="site-footer site-footer--blog"><p><a href="/">返回首页</a> · <a href="/archive">归档</a></p></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    (function () {
+      const parts = location.pathname.split("/").filter(Boolean);
+      const id = parts[parts.length - 1];
+      const loading = document.getElementById("loading");
+      const content = document.getElementById("content");
+      const err = document.getElementById("error");
+
+      if (!id || !/^\d+$/.test(id)) {
+        loading.hidden = true;
+        err.hidden = false;
+        err.textContent = "无效的文章链接";
+        return;
+      }
+
+      function readingStats(text) {
+        var t = text || "";
+        var chars = t.length;
+        var minutes = Math.max(1, Math.ceil(chars / 500));
+        return { chars: chars, minutes: minutes };
+      }
+
+      function formatNum(n) {
+        if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+        return String(n);
+      }
+
+      async function load() {
+        const headers = {};
+        const t = AppAPI.getToken();
+        if (t) headers["Authorization"] = "Bearer " + t;
+        const r = await fetch("/api/posts/" + id, {
+          headers: headers,
+          credentials: "include",
+        });
+        const p = await r.json().catch(() => ({}));
+        loading.hidden = true;
+        if (!r.ok) {
+          err.hidden = false;
+          err.textContent = p.error || "文章不存在";
+          return;
+        }
+        content.hidden = false;
+        document.getElementById("post-title").textContent = p.title || "";
+        document.title = (p.title || "文章") + " — 创作空间";
+        syncSiteTitle();
+
+        const u = p.user && p.user.username ? p.user.username : "作者";
+        const d = p.created_at ? new Date(p.created_at) : null;
+        const dateStr = d ? d.toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" }) : "";
+        const st = readingStats(p.content || "");
+        const metaEl = document.getElementById("post-meta");
+        var metaHtml =
+          "<span>" +
+          formatNum(st.chars) +
+          "字</span><span class=\"article-read__meta-sep\">·</span><span>约 " +
+          st.minutes +
+          " 分钟阅读</span><span class=\"article-read__meta-sep\">·</span><span>@" +
+          dateStr +
+          "</span><span class=\"article-read__meta-sep\">·</span><span>" +
+          escapeHtml(u) +
+          "</span>";
+        if (!p.published) {
+          metaHtml =
+            '<span class="article-read__badge">草稿</span>' + metaHtml;
+        }
+        metaEl.innerHTML = metaHtml;
+
+        const html = marked.parse(p.content || "", { async: false });
+        document.getElementById("post-body").innerHTML = DOMPurify.sanitize(html);
+
+        var foot = document.getElementById("article-foot");
+        var perm = location.href.split("?")[0];
+        var upd = p.updated_at ? new Date(p.updated_at).toLocaleString("zh-CN") : "";
+        function attrHref(u) {
+          return String(u).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+        }
+        foot.innerHTML =
+          "<p><strong>文章链接：</strong><a href=\"" +
+          attrHref(perm) +
+          "\">" +
+          escapeHtml(perm) +
+          "</a></p>" +
+          (upd
+            ? "<p><strong>最近修改：</strong>" + escapeHtml(upd) + "</p>"
+            : "");
+        foot.hidden = false;
+
+        let meOk = false;
+        let mu = {};
+        if (AppAPI.getToken()) {
+          const me = await AppAPI.api("/me");
+          mu = await me.json().catch(() => ({}));
+          meOk = me.ok;
+        } else {
+          const me = await fetch("/api/me", { credentials: "include" });
+          mu = await me.json().catch(() => ({}));
+          meOk = me.ok;
+        }
+        if (meOk && mu.id === p.user_id) {
+          document.getElementById("owner-actions").hidden = false;
+          document.getElementById("btn-edit").href = "/write?id=" + id;
+        }
+      }
+
+      function escapeHtml(s) {
+        var d = document.createElement("div");
+        d.textContent = s == null ? "" : String(s);
+        return d.innerHTML;
+      }
+
+      function syncSiteTitle() {
+        var pt = document.getElementById("post-title");
+        fetch("/api/site")
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function (j) {
+            var name = j.site_name || "创作空间";
+            var bt = document.getElementById("site-brand-text");
+            if (bt) bt.textContent = name;
+            if (pt && pt.textContent) document.title = pt.textContent + " — " + name;
+          })
+          .catch(function () {});
+      }
+
+      load();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+services:
+  app:
+    build: .
+    image: web_test-app:latest
+    ports:
+      # 宿主机:容器 — 外网访问请将云安全组/防火墙放行对应宿主机端口
+      - "${DEPLOY_PORT:-8080}:8080"
+    environment:
+      APP_ADDR: "0.0.0.0:8080"
+      DATABASE_PATH: /app/data/app.db
+      UPLOAD_DIR: /app/uploads
+      JWT_SECRET: ${JWT_SECRET:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      SITE_NAME: ${SITE_NAME:-创作空间}
+      SITE_INTRO: ${SITE_INTRO:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-32}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+    restart: unless-stopped

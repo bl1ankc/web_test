@@ -1,19 +1,10 @@
-# dependencies
-node_modules/
-
-# environment
+/bin/
+/dist/
+frontend/node_modules/
+web/dist/assets/
+*.exe
+*.test
 .env
-
-# logs
-logs/
-*.log
-
-# runtime
-*.pid
-*.seed
-
-# OS/IDE
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
+uploads/
+*.db
+coverage.out

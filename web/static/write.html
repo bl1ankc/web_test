@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>写文章 — 创作空间</title>
+  <link rel="stylesheet" href="/static/css/theme.css" />
+  <link rel="stylesheet" href="/static/css/blog.css" />
+</head>
+<body class="blog-layout">
+  <a class="skip-link" href="#editor">跳到编辑器</a>
+  <header class="site-header" role="banner">
+    <div class="brand-wrap">
+      <a class="brand" href="/"><span class="brand-mark">创</span><span id="site-brand-text">创作空间</span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="打开菜单">☰</button>
+    </div>
+    <nav class="nav-links" id="nav-links" aria-label="主导航">
+      <a href="/">首页</a>
+      <a href="/archive">归档</a>
+      <a href="/about">关于</a>
+      <a href="/chat" data-auth-dest="/chat">留言</a>
+      <a href="/links">友链</a>
+      <a href="/write" aria-current="page">写文章</a>
+      <a href="/profile" data-auth-dest="/profile">个人主页</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn-sm btn-ghost" href="/login" id="nav-login">登录</a>
+      <a class="btn btn-sm btn-primary" href="/register" id="nav-register">注册</a>
+      <a class="btn btn-sm btn-header-glass" href="/profile" id="nav-profile" hidden>个人主页</a>
+      <button type="button" class="btn btn-sm btn-header-glass" id="nav-logout" hidden>退出</button>
+    </div>
+  </header>
+
+  <main class="page-wrap page-wrap--wide">
+    <div class="toolbar">
+      <input id="title" type="text" placeholder="文章标题" style="flex:1;min-width:200px;padding:0.5rem 0.65rem;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg-elevated);color:var(--text)" aria-label="文章标题" />
+      <label style="display:flex;align-items:center;gap:0.35rem;color:var(--muted);font-size:0.9rem">
+        <input type="checkbox" id="published" checked /> 发布（取消则为草稿）
+      </label>
+      <span class="spacer"></span>
+      <label class="btn btn-sm" style="cursor:pointer;margin:0">
+        <input type="file" id="file" accept="image/*,.pdf,.zip" hidden />
+        上传附件
+      </label>
+      <button type="button" class="btn btn-sm btn-primary" id="btn-save">保存</button>
+    </div>
+    <p id="save-msg" class="form-msg"></p>
+
+    <div class="editor-layout" id="editor">
+      <div class="editor-pane">
+        <header>Markdown</header>
+        <textarea id="body" placeholder="支持 Markdown：标题、列表、代码块、图片等。上传图片后将自动插入 ![](url)"></textarea>
+      </div>
+      <div class="editor-pane">
+        <header>预览</header>
+        <div id="preview" class="md-preview prose"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer"><p>图片将插入为 Markdown 图片语法；请仅上传可公开资源。</p></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    (async function () {
+    if (!(await AppAPI.ensureAuth())) return;
+
+    const titleEl = document.getElementById("title");
+    const bodyEl = document.getElementById("body");
+    const previewEl = document.getElementById("preview");
+    const publishedEl = document.getElementById("published");
+    const params = new URLSearchParams(location.search);
+    const editId = params.get("id");
+
+    function runPreview() {
+      if (typeof marked === "undefined" || typeof DOMPurify === "undefined") return;
+      const raw = marked.parse(bodyEl.value || "", { async: false });
+      previewEl.innerHTML = DOMPurify.sanitize(raw);
+    }
+
+    bodyEl.addEventListener("input", runPreview);
+    document.addEventListener("DOMContentLoaded", runPreview);
+
+    document.getElementById("file").addEventListener("change", async function () {
+      const f = this.files && this.files[0];
+      this.value = "";
+      if (!f) return;
+      const msg = document.getElementById("save-msg");
+      msg.textContent = "上传中…";
+      msg.className = "form-msg";
+      try {
+        const j = await AppAPI.uploadFile(f);
+        const url = j.url || "";
+        const isImg = /^image\//i.test(f.type);
+        const insert = isImg
+          ? "\n\n![](" + url + ")\n\n"
+          : "\n\n[" + (f.name || "附件") + "](" + url + ")\n\n";
+        const ta = bodyEl;
+        const start = ta.selectionStart || ta.value.length;
+        const end = ta.selectionEnd || ta.value.length;
+        ta.value = ta.value.slice(0, start) + insert + ta.value.slice(end);
+        runPreview();
+        msg.textContent = "已插入链接";
+        msg.classList.add("ok");
+      } catch (e) {
+        msg.textContent = e.message || "上传失败";
+        msg.classList.add("err");
+      }
+    });
+
+    document.getElementById("btn-save").addEventListener("click", async function () {
+      const msg = document.getElementById("save-msg");
+      msg.textContent = "";
+      msg.className = "form-msg";
+      const title = titleEl.value.trim();
+      const content = bodyEl.value;
+      const published = publishedEl.checked;
+      if (!title) {
+        msg.textContent = "请填写标题";
+        msg.classList.add("err");
+        return;
+      }
+      if (!content.trim()) {
+        msg.textContent = "请填写正文";
+        msg.classList.add("err");
+        return;
+      }
+      let r;
+      if (editId) {
+        r = await AppAPI.api("/posts/" + editId, {
+          method: "PUT",
+          body: JSON.stringify({ title, content, published }),
+        });
+      } else {
+        r = await AppAPI.api("/posts", {
+          method: "POST",
+          body: JSON.stringify({ title, content, published }),
+        });
+      }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        msg.textContent = j.error || "保存失败";
+        msg.classList.add("err");
+        return;
+      }
+      msg.textContent = "已保存";
+      msg.classList.add("ok");
+      location.href = "/p/" + j.id;
+    });
+
+    (async function () {
+      if (!editId) return;
+      const r = await AppAPI.api("/posts/" + editId);
+      const p = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        alert(p.error || "无法加载文章");
+        location.href = "/profile";
+        return;
+      }
+      titleEl.value = p.title || "";
+      bodyEl.value = p.content || "";
+      publishedEl.checked = !!p.published;
+      runPreview();
+    })();
+
+    })();
+  </script>
+  <script>
+    fetch("/api/site")
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (j) {
+        var bt = document.getElementById("site-brand-text");
+        if (bt && j.site_name) bt.textContent = j.site_name;
+        if (j.site_name) document.title = document.title.replace(/创作空间$/, j.site_name);
+      })
+      .catch(function () {});
+  </script>
+</body>
+</html>

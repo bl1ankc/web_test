@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>个人主页 — 创作空间</title>
+  <link rel="stylesheet" href="/static/css/theme.css" />
+  <link rel="stylesheet" href="/static/css/blog.css" />
+</head>
+<body class="blog-layout">
+  <a class="skip-link" href="#main">跳到内容</a>
+  <header class="site-header" role="banner">
+    <div class="brand-wrap">
+      <a class="brand" href="/"><span class="brand-mark">创</span><span id="site-brand-text">创作空间</span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="打开菜单">☰</button>
+    </div>
+    <nav class="nav-links" id="nav-links" aria-label="主导航">
+      <a href="/">首页</a>
+      <a href="/archive">归档</a>
+      <a href="/about">关于</a>
+      <a href="/chat" data-auth-dest="/chat">留言</a>
+      <a href="/links">友链</a>
+      <a href="/write" data-auth-dest="/write">写文章</a>
+      <a href="/profile" aria-current="page">个人主页</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn-sm btn-ghost" href="/login" id="nav-login">登录</a>
+      <a class="btn btn-sm btn-primary" href="/register" id="nav-register">注册</a>
+      <a class="btn btn-sm btn-header-glass" href="/profile" id="nav-profile" hidden>个人主页</a>
+      <button type="button" class="btn btn-sm btn-header-glass" id="nav-logout" hidden>退出</button>
+    </div>
+  </header>
+
+  <main id="main" class="page-wrap page-wrap--wide">
+    <section style="margin-bottom:1.5rem">
+      <h1 style="margin:0 0 0.25rem;font-size:1.5rem">个人主页</h1>
+      <p id="user-line" class="article-meta">加载中…</p>
+      <div class="blog-search" style="margin-top:0.75rem">
+        <label>
+          <span class="visually-hidden">筛选文章</span>
+          <input type="search" id="profile-filter" placeholder="按标题筛选我的文章…" autocomplete="off" aria-label="按标题筛选" />
+        </label>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="内容分类">
+      <button type="button" role="tab" aria-selected="true" aria-controls="panel-all" id="tab-all">全部文章</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="panel-pub" id="tab-pub">已发布</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="panel-draft" id="tab-draft">草稿</button>
+    </div>
+
+    <div id="panel-all" class="tab-panel" role="tabpanel" aria-labelledby="tab-all">
+      <ul id="list-all" class="data-list"></ul>
+    </div>
+    <div id="panel-pub" class="tab-panel" hidden role="tabpanel" aria-labelledby="tab-pub">
+      <ul id="list-pub" class="data-list"></ul>
+    </div>
+    <div id="panel-draft" class="tab-panel" hidden role="tabpanel" aria-labelledby="tab-draft">
+      <ul id="list-draft" class="data-list"></ul>
+    </div>
+
+    <p id="list-msg" class="form-msg" style="margin-top:1rem"></p>
+  </main>
+
+  <footer class="site-footer"><p><a href="/">返回首页</a></p></footer>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    (async function () {
+    if (!(await AppAPI.ensureAuth())) return;
+
+    var allPosts = [];
+
+    var tabs = [
+      ["tab-all", "panel-all"],
+      ["tab-pub", "panel-pub"],
+      ["tab-draft", "panel-draft"],
+    ];
+    tabs.forEach(function (pair, i) {
+      document.getElementById(pair[0]).addEventListener("click", function () {
+        tabs.forEach(function (p, j) {
+          var sel = i === j;
+          document.getElementById(p[0]).setAttribute("aria-selected", sel);
+          document.getElementById(p[1]).hidden = !sel;
+        });
+      });
+    });
+
+    function titleMatch(p, q) {
+      if (!q) return true;
+      return (p.title || "").toLowerCase().indexOf(q) !== -1;
+    }
+
+    function renderList(el, posts, filter) {
+      el.innerHTML = "";
+      var list = filter ? posts.filter(filter) : posts;
+      if (!list.length) {
+        el.innerHTML =
+          '<li style="justify-content:center;color:var(--muted)">暂无内容</li>';
+        return;
+      }
+      list.forEach(function (p) {
+        var li = document.createElement("li");
+        var badge = p.published
+          ? '<span class="badge badge--pub">已发布</span>'
+          : '<span class="badge badge--draft">草稿</span>';
+        li.innerHTML =
+          '<div><a class="title-link" href="/p/' +
+          p.id +
+          '">' +
+          escapeHtml(p.title) +
+          "</a> · " +
+          badge +
+          '</div><div style="display:flex;gap:0.35rem;flex-shrink:0">' +
+          '<a class="btn btn-sm" href="/write?id=' +
+          p.id +
+          '">编辑</a>' +
+          '<button type="button" class="btn btn-sm btn-danger" data-del="' +
+          p.id +
+          '">删除</button></div>';
+        el.appendChild(li);
+      });
+      el.querySelectorAll("[data-del]").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          if (!confirm("确定删除该文章？")) return;
+          var id = btn.getAttribute("data-del");
+          var r = await AppAPI.api("/posts/" + id, { method: "DELETE" });
+          if (!r.ok) {
+            var j = await r.json().catch(function () {
+              return {};
+            });
+            alert(j.error || "删除失败");
+            return;
+          }
+          load();
+        });
+      });
+    }
+
+    function applyProfileFilter() {
+      var raw = document.getElementById("profile-filter");
+      var q = raw ? raw.value.trim().toLowerCase() : "";
+      renderList(document.getElementById("list-all"), allPosts, function (p) {
+        return titleMatch(p, q);
+      });
+      renderList(document.getElementById("list-pub"), allPosts, function (p) {
+        return p.published && titleMatch(p, q);
+      });
+      renderList(document.getElementById("list-draft"), allPosts, function (p) {
+        return !p.published && titleMatch(p, q);
+      });
+    }
+
+    var pf = document.getElementById("profile-filter");
+    if (pf) {
+      pf.addEventListener("input", function () {
+        applyProfileFilter();
+      });
+    }
+
+    function escapeHtml(s) {
+      var d = document.createElement("div");
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    async function load() {
+      var msg = document.getElementById("list-msg");
+      msg.textContent = "";
+      try {
+        var me = await AppAPI.api("/me");
+        var uj = await me.json();
+        if (!me.ok) throw new Error();
+        document.getElementById("user-line").textContent =
+          uj.username + " · " + uj.email;
+
+        var r = await AppAPI.api("/my/posts");
+        var j = await r.json();
+        if (!r.ok) throw new Error(j.error || "加载失败");
+        allPosts = j.posts || [];
+        applyProfileFilter();
+      } catch (e) {
+        msg.textContent = "加载失败，请重新登录。";
+        msg.classList.add("err");
+      }
+    }
+
+    load();
+    })();
+  </script>
+  <script>
+    fetch("/api/site")
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (j) {
+        var bt = document.getElementById("site-brand-text");
+        if (bt && j.site_name) bt.textContent = j.site_name;
+        if (j.site_name) document.title = document.title.replace(/创作空间$/, j.site_name);
+      })
+      .catch(function () {});
+  </script>
+</body>
+</html>

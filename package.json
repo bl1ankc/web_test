@@ -1,0 +1,13 @@
+{
+  "name": "web_test",
+  "private": true,
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w blog-web",
+    "build": "npm run build -w blog-web",
+    "preview": "npm run preview -w blog-web",
+    "deploy": "docker compose up -d --build"
+  }
+}
